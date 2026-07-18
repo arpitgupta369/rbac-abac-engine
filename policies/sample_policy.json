@@ -1,0 +1,75 @@
+{
+  "name": "Demo document-management policy",
+  "description": "Combines RBAC (roles + inheritance) with ABAC rules (deny-overrides).",
+
+  "roles": {
+    "employee": {
+      "permissions": ["document:read", "comment:create"]
+    },
+    "manager": {
+      "inherits": ["employee"],
+      "permissions": ["document:write", "document:create"]
+    },
+    "admin": {
+      "inherits": ["manager"],
+      "permissions": ["*"]
+    },
+    "auditor": {
+      "permissions": ["document:read", "log:read"]
+    }
+  },
+
+  "subjects": {
+    "alice":   { "roles": ["admin"],    "attributes": { "department": "it",      "clearance": 5 } },
+    "bob":     { "roles": ["manager"],  "attributes": { "department": "finance", "clearance": 3 } },
+    "carol":   { "roles": ["employee"], "attributes": { "department": "finance", "clearance": 2 } },
+    "dan":     { "roles": ["auditor"],  "attributes": { "department": "audit",   "clearance": 4 } }
+  },
+
+  "abac_rules": [
+    {
+      "id": "deny-outside-business-hours-writes",
+      "description": "No document writes/deletes outside 09:00-18:00.",
+      "effect": "deny",
+      "actions": ["write", "delete", "create"],
+      "resources": ["document"],
+      "condition": {
+        "any": [
+          { "context.hour": { "lt": 9 } },
+          { "context.hour": { "gte": 18 } }
+        ]
+      }
+    },
+    {
+      "id": "deny-insufficient-clearance",
+      "description": "Subject clearance must meet or exceed the resource's classification.",
+      "effect": "deny",
+      "condition": {
+        "subject.clearance": { "lt": "@resource.classification" }
+      }
+    },
+    {
+      "id": "allow-owner-full-access",
+      "description": "A document's owner may always read and write it (relationship-based).",
+      "effect": "allow",
+      "resources": ["document"],
+      "actions": ["read", "write"],
+      "condition": {
+        "resource.owner": { "eq": "@subject.id" }
+      }
+    },
+    {
+      "id": "deny-cross-department-finance",
+      "description": "Only finance or audit staff may read finance documents.",
+      "effect": "deny",
+      "resources": ["document"],
+      "actions": ["read", "write"],
+      "condition": {
+        "all": [
+          { "resource.department": { "eq": "finance" } },
+          { "subject.department": { "nin": ["finance", "audit"] } }
+        ]
+      }
+    }
+  ]
+}

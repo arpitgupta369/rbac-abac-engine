@@ -1,0 +1,5 @@
+# rbac-abac-engine has NO third-party runtime dependencies.
+# It runs on the Python 3.8+ standard library alone.
+#
+#   python engine.py --demo
+#   python -m unittest test_engine -v
